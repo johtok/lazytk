@@ -83,6 +83,12 @@ impl Runner {
             log: Vec::new(),
         };
         let help = runner.run(&["--help".into()])?;
+        if !help.success && help.stdout.trim().is_empty() {
+            return Err(io::Error::other(format!(
+                "tk --help failed: {}",
+                help.stderr.trim()
+            )));
+        }
         runner.caps = Capabilities::from_help(&format!("{}\n{}", help.stdout, help.stderr));
         Ok(runner)
     }
@@ -288,5 +294,19 @@ impl Runner {
         } else {
             Err(format!("tk edit: {exit}"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn capability_detection_checks_complete_tokens() {
+        let c = Capabilities::from_help("start close status link unlink");
+        assert!(!c.ownership && !c.claim && c.links);
+        let c = Capabilities::from_help("TASK_ACTOR start release close");
+        assert!(c.ownership && !c.claim && !c.links);
+        assert!(!Capabilities::from_help("disclaimer reclaim linkable").ownership);
+        assert!(Capabilities::from_help("claim edit").edit);
     }
 }

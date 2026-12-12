@@ -48,7 +48,7 @@ The left side shows the ticket store and actor, ticket queues, related tickets, 
 | `?` | Help |
 | `q` / `Ctrl-C` | Quit |
 
-Forms: Tab/Shift-Tab move between fields, Ctrl-U clears a field, Alt-Enter inserts a newline, Enter advances or submits on the last field. Esc cancels. Set actor to the identity you actually own before modifying a shared ticket.
+Forms: Tab/Shift-Tab move between fields, Ctrl-U clears a field, Alt-Enter inserts a newline (multiline terminal paste is supported), Enter advances or submits on the last field. Esc cancels. Set actor to the identity you actually own before modifying a shared ticket.
 
 ## tk compatibility and safety
 

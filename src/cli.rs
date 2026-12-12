@@ -14,7 +14,14 @@ pub struct Cli {
 impl Cli {
     pub fn store(&self) -> io::Result<PathBuf> {
         if let Some(dir) = &self.dir {
-            return dir.canonicalize();
+            let dir = dir.canonicalize()?;
+            if !dir.is_dir() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "--dir must be a ticket directory",
+                ));
+            }
+            return Ok(dir);
         }
         let cwd = std::env::current_dir()?;
         cwd.ancestors()

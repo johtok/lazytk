@@ -284,17 +284,19 @@ pub struct Filter {
 impl Filter {
     pub fn matches(&self, t: &Ticket, actor: &str) -> bool {
         let eq = |q: &str, v: &str| q.is_empty() || q.eq_ignore_ascii_case(v);
-        fuzzy(
-            &self.search,
-            &format!(
-                "{} {} {} {} {}",
-                t.meta.id,
-                t.title,
-                t.owner(),
-                t.meta.tags.join(" "),
-                t.body
-            ),
-        ) && eq(&self.status, &t.meta.status)
+        (self.search.is_empty()
+            || fuzzy(
+                &self.search,
+                &format!(
+                    "{} {} {} {} {}",
+                    t.meta.id,
+                    t.title,
+                    t.owner(),
+                    t.meta.tags.join(" "),
+                    t.body
+                ),
+            ))
+            && eq(&self.status, &t.meta.status)
             && eq(&self.kind, &t.meta.kind)
             && eq(&self.priority, &t.priority().to_string())
             && (self.tag.is_empty() || t.meta.tags.iter().any(|tag| eq(&self.tag, tag)))
@@ -324,5 +326,26 @@ impl Sort {
             Self::Id => Self::Status,
             Self::Status => Self::Priority,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bom_and_missing_title_use_id() {
+        let t = Ticket::parse(
+            Path::new("x.md"),
+            "\u{feff}---\nstatus: open\n---\nBody text".into(),
+        )
+        .unwrap();
+        assert_eq!(t.title, "x");
+        assert_eq!(t.body, "Body text");
+    }
+
+    #[test]
+    fn missing_status_rejected() {
+        assert!(Ticket::parse(Path::new("x.md"), "---\nid: x\n---\n# Title".into()).is_err());
     }
 }

@@ -55,7 +55,7 @@ pub enum Modal {
         selected: usize,
     },
     Search(String),
-    Help,
+    Help(usize),
     Editor(String),
 }
 #[derive(Debug, PartialEq, Eq)]
@@ -311,6 +311,9 @@ impl App {
             }
             FormKind::Filters => {
                 self.filter.status = value(0);
+                if !self.filter.status.is_empty() {
+                    self.tab = Tab::All;
+                }
                 self.filter.kind = value(1);
                 self.filter.priority = value(2);
                 self.filter.tag = value(3);
@@ -331,9 +334,14 @@ impl App {
             return Effect::None;
         }
         match &mut modal {
-            Modal::Help => {
+            Modal::Help(offset) => {
                 if matches!(key.code, KeyCode::Enter | KeyCode::Char('?')) {
                     return Effect::None;
+                }
+                match key.code {
+                    KeyCode::Down | KeyCode::Char('j') => *offset = (*offset + 1).min(10),
+                    KeyCode::Up | KeyCode::Char('k') => *offset = offset.saturating_sub(1),
+                    _ => {}
                 }
             }
             Modal::Editor(id) => {
@@ -495,7 +503,7 @@ impl App {
                 String::new(),
                 vec![("TASK_ACTOR", self.runner.actor.clone())],
             ),
-            KeyCode::Char('?') => self.modal = Some(Modal::Help),
+            KeyCode::Char('?') => self.modal = Some(Modal::Help(0)),
             KeyCode::Char('n') => self.form(
                 FormKind::Create,
                 String::new(),
@@ -546,8 +554,31 @@ impl App {
         }
         Effect::None
     }
+    pub fn paste(&mut self, text: &str) {
+        match &mut self.modal {
+            Some(Modal::Form(form)) => form.fields[form.selected].1.push_str(text),
+            Some(Modal::Search(_)) => {
+                self.filter.search.push_str(text);
+                self.reset_selection();
+            }
+            Some(Modal::Picker {
+                query, selected, ..
+            }) => {
+                query.push_str(text);
+                *selected = 0;
+            }
+            _ => {}
+        }
+    }
     pub fn mouse(&mut self, m: MouseEvent) {
-        if self.modal.is_some() {
+        if self.modal.is_some()
+            || !matches!(
+                m.kind,
+                MouseEventKind::Down(MouseButton::Left)
+                    | MouseEventKind::ScrollDown
+                    | MouseEventKind::ScrollUp
+            )
+        {
             return;
         }
         let contains =

@@ -231,8 +231,10 @@ pub fn render(f: &mut Frame, app: &mut App) {
             );
             let names = if inner.width >= 42 {
                 ["Ready", "Active", "Blocked", "All", "Closed"]
-            } else {
+            } else if inner.width >= 26 {
                 ["Rdy", "Act", "Blk", "All", "Done"]
+            } else {
+                ["R", "I", "B", "A", "C"]
             };
             let active = Tab::ALL.iter().position(|t| *t == app.tab).unwrap_or(0);
             f.render_widget(
@@ -277,7 +279,16 @@ pub fn render(f: &mut Frame, app: &mut App) {
                                 format!("{} ", t.meta.kind.chars().next().unwrap_or('?')),
                                 Style::default().fg(status(&t.meta.status)),
                             ),
-                            Span::raw(format!("{} {} {}", t.meta.id, t.title, indicator)),
+                            Span::raw(format!("{} ", t.meta.id)),
+                            Span::styled(
+                                if indicator.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("[{indicator}] ")
+                                },
+                                Style::default().fg(Color::Yellow),
+                            ),
+                            Span::raw(t.title.clone()),
                         ]),
                         i == app.index,
                     )
@@ -464,7 +475,7 @@ pub fn render(f: &mut Frame, app: &mut App) {
 }
 fn render_modal(f: &mut Frame, app: &App, modal: &Modal) {
     let (title, mut lines, focus) = match modal {
-        Modal::Help => (
+        Modal::Help(offset) => (
             "Keybindings",
             [
                 "1–5 / h l / Tab: focus panes",
@@ -482,7 +493,7 @@ fn render_modal(f: &mut Frame, app: &App, modal: &Modal) {
             .iter()
             .map(|s| Line::raw(*s))
             .collect::<Vec<_>>(),
-            0,
+            *offset,
         ),
         Modal::Editor(_) => (
             "Editor",
@@ -576,7 +587,11 @@ fn render_modal(f: &mut Frame, app: &App, modal: &Modal) {
     let inner = b.inner(area);
     f.render_widget(b, area);
     let max = inner.height.saturating_sub(1) as usize;
-    let start = focus.saturating_sub(max.saturating_sub(1));
+    let start = if matches!(modal, Modal::Help(_)) {
+        focus.min(lines.len().saturating_sub(max))
+    } else {
+        focus.saturating_sub(max.saturating_sub(1))
+    };
     lines = lines.into_iter().skip(start).take(max).collect();
     lines.push(Line::styled(
         "Enter confirm · Esc cancel",

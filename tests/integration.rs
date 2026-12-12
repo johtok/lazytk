@@ -166,3 +166,39 @@ fn external_changes_are_debounced() {
         std::thread::sleep(Duration::from_millis(30));
     }
 }
+#[test]
+fn create_actor_filter_and_dependency_modals_dispatch() {
+    let (_tmp, r) = fixture(true);
+    seed(&r.dir);
+    fs::write(
+        r.dir.join("xyz.md"),
+        "---\nid: xyz\nstatus: closed\n---\n# Prerequisite\n",
+    )
+    .unwrap();
+    let mut app = App::new(r);
+    let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+    let submit = KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL);
+    app.key(key('A'));
+    app.key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    app.paste("agent-2");
+    app.key(enter);
+    assert_eq!(app.runner.actor, "agent-2");
+    app.key(key('n'));
+    app.paste("From modal");
+    app.key(submit);
+    assert!(calls(&app.runner.dir).contains("<create>\n<From modal>"));
+    app.key(key('d'));
+    app.paste("Prereq");
+    app.key(enter);
+    assert!(calls(&app.runner.dir).contains("<dep>\n<abc>\n<xyz>"));
+    app.key(key('a'));
+    app.paste("First line\nSecond line");
+    app.key(enter);
+    assert!(calls(&app.runner.dir).contains("<add-note>\n<abc>\n<First line\nSecond line>"));
+    app.key(key('f'));
+    app.paste("closed");
+    app.key(submit);
+    assert_eq!(app.selected_id().as_deref(), Some("xyz"));
+    app.key(key('e'));
+    assert_eq!(app.key(enter), Effect::Edit("xyz".into()));
+}
